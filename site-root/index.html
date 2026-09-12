@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VRChat Aerospace University - VPM Listings</title>
+  <style>
+    /* Deliberately minimal: solid black background, white text, no gradients. */
+    :root { color-scheme: dark; }
+
+    body {
+      margin: 0;
+      padding: 3rem 1.5rem;
+      background: #000;
+      color: #fff;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.6;
+    }
+
+    main { max-width: 42rem; margin: 0 auto; }
+
+    h1 { font-size: 1.5rem; margin: 0 0 0.75rem; }
+    h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+    h3 { font-size: 1rem; margin: 0 0 0.75rem; }
+    p { margin: 0 0 2.5rem; }
+    ul { margin: 0; padding: 0; list-style: none; }
+    ol { margin: 0; padding-left: 1.5rem; }
+    ol li { margin-bottom: 0.35rem; }
+    a { color: #fff; }
+    code { color: #bbb; font-size: 0.85rem; word-break: break-all; }
+    footer { margin-top: 3rem; font-size: 0.9rem; }
+
+    .listing + .listing { margin-top: 2rem; }
+    .howto { margin-top: 3rem; }
+
+    .tabs {
+      display: flex;
+      gap: 1.25rem;
+      border-bottom: 1px solid #333;
+      margin-bottom: 1.25rem;
+    }
+
+    [role="tab"] {
+      background: none;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      color: #bbb;
+      cursor: pointer;
+      font: inherit;
+      padding: 0.5rem 0;
+    }
+
+    [role="tab"][aria-selected="true"] {
+      color: #fff;
+      border-bottom-color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>VRChat Aerospace University - VPM Listings</h1>
+    <p>
+      Two VPM package listings are available. Open one to browse its packages, or
+      copy its listing URL and add it to your package manager.
+    </p>
+
+    <div class="listing">
+      <h2>Public</h2>
+      <div><a href="https://vpm.vrcau.org/public/">Browse packages</a></div>
+      <code>https://vpm.vrcau.org/public/index.json</code>
+    </div>
+
+    <div class="listing">
+      <h2>Public Assets</h2>
+      <div><a href="https://vpm.vrcau.org/public-assets/">Browse packages</a></div>
+      <code>https://vpm.vrcau.org/public-assets/index.json</code>
+    </div>
+
+    <section class="howto">
+      <h2>How to add a listing</h2>
+
+      <div class="tabs" role="tablist" aria-label="Package manager">
+        <button role="tab" id="tab-vcc" aria-controls="panel-vcc" aria-selected="true">VCC</button>
+        <button role="tab" id="tab-alcom" aria-controls="panel-alcom" aria-selected="false" tabindex="-1">ALCOM</button>
+      </div>
+
+      <div role="tabpanel" id="panel-vcc" aria-labelledby="tab-vcc">
+        <h3>VRChat Creator Companion</h3>
+        <ol>
+          <li>Open VCC and go to <strong>Settings</strong>.</li>
+          <li>Open the <strong>Packages</strong> tab.</li>
+          <li>Click <strong>Add Repository</strong>.</li>
+          <li>Paste the listing URL you copied above, then click <strong>Add</strong>.</li>
+          <li>Check the repository info and click <strong>I Understand</strong>.</li>
+          <li>Open any project to see the packages from the new listing.</li>
+        </ol>
+      </div>
+
+      <div role="tabpanel" id="panel-alcom" aria-labelledby="tab-alcom" hidden>
+        <h3>ALCOM</h3>
+        <ol>
+          <li>Open ALCOM and select <strong>Resources</strong> in the sidebar.</li>
+          <li>Open the <strong>Repositories</strong> tab.</li>
+          <li>Click <strong>ADD REPOSITORY</strong> in the top right corner.</li>
+          <li>Paste the listing URL you copied above into the URL field of the <strong>Enter information about the repository</strong> dialog. Leave <strong>Headers</strong> empty.</li>
+          <li>Click <strong>ADD REPOSITORY</strong> in the dialog.</li>
+          <li>Open a project to see the packages from the new repository.</li>
+        </ol>
+      </div>
+    </section>
+
+    <footer>
+      GitHub: <a href="https://github.com/vrcau" target="_blank" rel="noopener">https://github.com/vrcau</a>
+    </footer>
+  </main>
+
+  <script>
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+
+    const selectTab = tab => {
+      tabs.forEach(current => {
+        const active = current === tab;
+        current.setAttribute('aria-selected', String(active));
+        current.tabIndex = active ? 0 : -1;
+        document.getElementById(current.getAttribute('aria-controls')).hidden = !active;
+      });
+    };
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => selectTab(tab));
+      tab.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        const offset = event.key === 'ArrowRight' ? 1 : tabs.length - 1;
+        const next = tabs[(index + offset) % tabs.length];
+        selectTab(next);
+        next.focus();
+      });
+    });
+  </script>
+</body>
+</html>
