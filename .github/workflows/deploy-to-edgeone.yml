@@ -32,5 +32,5 @@ jobs:
           package-manager-cache: false
 
       - name: Deploy to EdgeOne
-        run: npx edgeone pages deploy $artifact_path -n ${{ secrets.EDGEONE_PROJECT_NAME }} -t ${{ secrets.EDGEONE_API_TOKEN }}
+        run: npx edgeone makers deploy $artifact_path -n ${{ secrets.EDGEONE_PROJECT_NAME }} -t ${{ secrets.EDGEONE_API_TOKEN }}
         shell: bash
