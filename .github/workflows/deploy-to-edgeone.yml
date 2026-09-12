@@ -1,0 +1,36 @@
+name: Deploy to EdgeOne
+
+on:
+  workflow_call:
+    inputs:
+      artifact-id:
+        type: string
+        description: The ID of the uploaded artifact
+
+permissions:
+  contents: read
+
+jobs:
+
+  deploy:
+    runs-on: ubuntu-latest
+
+    env:
+      artifact_path: ${{ github.workspace }}/website-artifact
+
+    steps:
+      - name: Download Build Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ inputs.artifact-id }}
+          path: ${{ env.artifact_path }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: latest
+          package-manager-cache: false
+
+      - name: Deploy to EdgeOne
+        run: npx edgeone pages deploy $artifact_path -n ${{ secrets.EDGEONE_PROJECT_NAME }} -t ${{ secrets.EDGEONE_API_TOKEN }}
+        shell: bash
