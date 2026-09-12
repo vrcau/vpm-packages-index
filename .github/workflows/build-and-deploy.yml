@@ -35,8 +35,10 @@ jobs:
         include:
           - name: public
             metadata-path: repos-metadata/public.json
+            url-to-existing-listing: https://vpm.vrcau.org/public/index.json
           - name: public-assets
             metadata-path: repos-metadata/public-assets.json
+            url-to-existing-listing: https://vpm.vrcau.org/public-assets/index.json
     uses: ./.github/workflows/build-listing.yml
     with:
       metadata-path: ${{ matrix.metadata-path }}

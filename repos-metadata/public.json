@@ -14,8 +14,7 @@
     },
     "bannerUrl": "banner.png",
     "githubRepos": [
-        "vrcau/flight-menu",
-        "vrcau/v320neo-next"
+        "vrcau/flight-menu"
     ],
     "packages": []
 }
