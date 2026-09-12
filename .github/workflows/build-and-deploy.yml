@@ -1,0 +1,160 @@
+name: Build and Deploy VPM Listing
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - repos-metadata/**
+      - Website/**
+      - site-root/**
+      - .github/workflows/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  artifact_prefix: listing-
+  website_artifact_name: website
+  site_root_directory: site-root
+
+jobs:
+
+  # Build every listing in parallel, each into its own artifact named
+  # "<artifact_prefix><name>", e.g. "listing-public".
+  build:
+    name: Build listing (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: public
+            metadata-path: repos-metadata/public.json
+          - name: public-assets
+            metadata-path: repos-metadata/public-assets.json
+    uses: ./.github/workflows/build-listing.yml
+    with:
+      metadata-path: ${{ matrix.metadata-path }}
+      # Must match the "<artifact_prefix><name>" convention used by the assemble job.
+      artifact-name-postfix: listing-${{ matrix.name }}
+
+  # Each build artifact is a flat website for a single listing. Rearrange them
+  # into "<listing>/..." directories so that the deployed structure matches the
+  # listing URLs, e.g. https://vpm.vrcau.org/public/index.json.
+  assemble:
+    name: Assemble website
+    needs: build
+    runs-on: ubuntu-latest
+
+    outputs:
+      artifact-id: ${{ steps.upload-artifact.outputs.artifact-id }}
+
+    env:
+      staging_path: ${{ github.workspace }}/staging
+      site_path: ${{ github.workspace }}/site
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download listing artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ${{ env.artifact_prefix }}*
+          path: ${{ env.staging_path }}
+
+      - name: Organize site directory structure
+        shell: bash
+        run: |
+          # Reshape the flat per-listing build artifacts into the layout the
+          # listing metadata advertises:
+          #
+          #   staging/listing-public/         ->  site/public/
+          #   staging/listing-public-assets/  ->  site/public-assets/
+          #   site-root/ (if present)         ->  site/
+          #
+          # Each listing directory name must match the last path segment of the
+          # "url" in its repos-metadata file. public.json advertises
+          # https://vpm.vrcau.org/public/index.json, so the directory must be
+          # "public", otherwise VCC is pointed at a URL that was never deployed.
+          set -euo pipefail
+
+          mkdir -p "$site_path"
+
+          # nullglob expands the glob to nothing (instead of to the literal
+          # pattern) when nothing was downloaded, so the check below can tell
+          # "no artifacts at all" apart from "one oddly named directory".
+          shopt -s nullglob
+          listing_directories=("$staging_path"/"$artifact_prefix"*)
+          if [ "${#listing_directories[@]}" -eq 0 ]; then
+            echo "::error::No artifacts named '${artifact_prefix}*' were found in $staging_path."
+            exit 1
+          fi
+
+          for directory in "${listing_directories[@]}"; do
+            # "listing-public" -> "public"
+            name="$(basename "$directory")"
+            name="${name#"$artifact_prefix"}"
+            if [ -z "$name" ]; then
+              echo "::error::Could not derive a listing name from '$directory'."
+              exit 1
+            fi
+
+            echo "::group::Listing $name"
+            # The ":?" aborts if site_path is ever empty, so this line can never
+            # degrade into "rm -rf /<name>".
+            rm -rf "${site_path:?}/$name"
+            # staging/ and site/ live in the same workspace, so this is a plain
+            # rename rather than a copy.
+            mv "$directory" "$site_path/$name"
+
+            # Sanity check: without these two files the directory would still
+            # deploy, but neither VCC nor a browser could use it.
+            for required_file in index.json index.html; do
+              if [ ! -f "$site_path/$name/$required_file" ]; then
+                echo "::error::$site_path/$name/$required_file is missing."
+                exit 1
+              fi
+            done
+
+            ls -la "$site_path/$name"
+            echo "::endgroup::"
+          done
+
+          # Overlay the hand-written root page onto the deploy root. This is
+          # optional: without site-root/ every listing under /<name>/ still
+          # works, but https://vpm.vrcau.org/ itself has no page.
+          if [ -d "$site_root_directory" ]; then
+            echo "::group::Static root page from $site_root_directory/"
+            cp -R "$site_root_directory"/. "$site_path"/
+            echo "::endgroup::"
+          else
+            echo "::notice::No '$site_root_directory/' directory found, skipping static root page."
+          fi
+
+          # Log the final tree, so that a bad deploy can be diagnosed from the
+          # job log without re-running anything.
+          echo "::group::Deployed structure"
+          find "$site_path" -maxdepth 2 | sort
+          echo "::endgroup::"
+
+      - name: Upload website artifact
+        id: upload-artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.website_artifact_name }}
+          path: ${{ env.site_path }}
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy to EdgeOne
+    needs: assemble
+    uses: ./.github/workflows/deploy-to-edgeone.yml
+    with:
+      artifact-id: ${{ needs.assemble.outputs.artifact-id }}
+    secrets: inherit
