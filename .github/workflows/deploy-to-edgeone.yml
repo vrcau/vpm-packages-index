@@ -31,6 +31,28 @@ jobs:
           node-version: latest
           package-manager-cache: false
 
+      # Everything below $artifact_path is exactly what this deploy uploads, so
+      # print it first: if a listing ever lands outside its "<listing>/"
+      # directory, the log shows it before anything reaches EdgeOne.
+      # GNU find's -printf (TYPE / SIZE / PATH) keeps this readable even for
+      # deeply nested sites, and it needs no extra tooling on the runner.
+      - name: Print deploy directory structure
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ ! -d "$artifact_path" ]; then
+            echo "::error::Deploy directory $artifact_path does not exist."
+            exit 1
+          fi
+
+          echo "::group::Content to be deployed from $artifact_path"
+          echo "TYPE    SIZE  PATH"
+          find "$artifact_path" -mindepth 1 -maxdepth 3 -printf '%y %10s  %P\n' | sort -k3
+          echo
+          echo "Total: $(find "$artifact_path" -type f | wc -l | tr -d ' ') files, $(du -sh "$artifact_path" | cut -f1)"
+          echo "::endgroup::"
+
       - name: Deploy to EdgeOne
         run: npx edgeone makers deploy $artifact_path -n ${{ secrets.EDGEONE_PROJECT_NAME }} -t ${{ secrets.EDGEONE_API_TOKEN }}
         shell: bash
