@@ -42,8 +42,12 @@ jobs:
     uses: ./.github/workflows/build-listing.yml
     with:
       metadata-path: ${{ matrix.metadata-path }}
-      # Must match the "<artifact_prefix><name>" convention used by the assemble job.
-      artifact-name-postfix: listing-${{ matrix.name }}
+      url-to-existing-listing: ${{ matrix.url-to-existing-listing }}
+      # build-listing.yml prepends "listing-" to this input, so the uploaded
+      # artifact ends up named "listing-public" / "listing-public-assets".
+      # That is what the assemble job's artifact_prefix expects: it strips one
+      # "listing-" and uses the rest as the deployed directory name.
+      artifact-name-postfix: ${{ matrix.name }}
 
   # Each build artifact is a flat website for a single listing. Rearrange them
   # into "<listing>/..." directories so that the deployed structure matches the
