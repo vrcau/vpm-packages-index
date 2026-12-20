@@ -16,3 +16,7 @@ path = ".vpm-state.json"
 [[sources]]
 type = "github"
 repo = "vrcau/flight-menu"
+
+[[sources]]
+type = "github"
+repo = "vrcau/v320neo-next"
