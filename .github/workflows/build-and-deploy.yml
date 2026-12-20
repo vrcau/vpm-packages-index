@@ -154,9 +154,11 @@ jobs:
           if-no-files-found: error
 
   deploy:
-    name: Deploy to EdgeOne
+    name: Publish to deploy branch
     needs: assemble
-    uses: ./.github/workflows/deploy-to-edgeone.yml
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-to-branch.yml
     with:
       artifact-id: ${{ needs.assemble.outputs.artifact-id }}
-    secrets: inherit
+      target-branch: deploy

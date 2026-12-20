@@ -1,0 +1,78 @@
+name: Publish Website to Branch
+
+on:
+  workflow_call:
+    inputs:
+      artifact-id:
+        type: string
+        required: true
+        description: The ID of the uploaded website artifact
+      target-branch:
+        type: string
+        required: false
+        default: deploy
+        description: The branch to force-push the website contents to
+
+permissions:
+  contents: write
+
+jobs:
+
+  publish:
+    runs-on: ubuntu-latest
+
+    env:
+      artifact_path: ${{ github.workspace }}/website-artifact
+
+    steps:
+      - name: Download Build Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ inputs.artifact-id }}
+          path: ${{ env.artifact_path }}
+
+      # Everything below $artifact_path is exactly what gets committed to the
+      # target branch, so print it first for visibility in the job log.
+      - name: Print deploy directory structure
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ ! -d "$artifact_path" ]; then
+            echo "::error::Deploy directory $artifact_path does not exist."
+            exit 1
+          fi
+
+          echo "::group::Content to be published from $artifact_path"
+          echo "TYPE    SIZE  PATH"
+          find "$artifact_path" -mindepth 1 -maxdepth 3 -printf '%y %10s  %P\n' | sort -k3
+          echo
+          echo "Total: $(find "$artifact_path" -type f | wc -l | tr -d ' ') files, $(du -sh "$artifact_path" | cut -f1)"
+          echo "::endgroup::"
+
+      - name: Push website artifact to target branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: ${{ inputs.target-branch }}
+        run: |
+          set -euo pipefail
+
+          cd "$artifact_path"
+
+          git init --initial-branch="$TARGET_BRANCH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "::error::Deploy directory $artifact_path is empty."
+            exit 1
+          fi
+
+          git commit -m "Deploy site from ${GITHUB_SHA::7}"
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+
+          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth_header}" \
+            push --force origin "HEAD:refs/heads/${TARGET_BRANCH}"
