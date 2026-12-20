@@ -1,0 +1,18 @@
+[listing]
+id = "org.vrcau.vpm.repos.public"
+name = "VRChat Aerospace University - Public Packages Index"
+author = "VRChat Aerospace University"
+url = "https://vpm.vrcau.org/public/index.json"
+
+[build]
+default_storage = "passthrough"
+include_prereleases = true
+on_hash_mismatch = "error"
+
+[state]
+type = "file"
+path = ".vpm-state.json"
+
+[[sources]]
+type = "github"
+repo = "vrcau/flight-menu"

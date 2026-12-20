@@ -1,31 +1,31 @@
 name: Build VPM Listing
 
-on: 
+on:
   workflow_call:
     outputs:
       artifact-id:
         description: The ID of the uploaded artifact
         value: ${{ jobs.build-listing.outputs.artifact-id }}
     inputs:
-      metadata-path:
+      config-path:
         type: string
-        description: path to source.json
+        description: Path to the vpm-listing TOML configuration file
       artifact-name-postfix:
         type: string
-        description: postfix for the artifact name
+        description: Postfix for the artifact name
       url-to-existing-listing:
         type: string
-        description: URL to existing listing, used to determine if the listing has changed
+        description: URL to existing listing, used as baseline index for hash checks
 
 permissions:
   contents: read
-  
+
 env:
-  listPublishDirectory: Website
-  pathToCi: ci
+  VPM_LISTING_VERSION: 0.1.0
+  listPublishDirectory: dist
+  stateFilePath: .vpm-state.json
 
 jobs:
-
   build-listing:
     runs-on: ubuntu-latest
 
@@ -33,25 +33,44 @@ jobs:
       artifact-id: ${{ steps.upload-artifact.outputs.artifact-id }}
 
     steps:
-      - uses: actions/checkout@v7 # check out this repo
-      - uses: actions/checkout@v7 # check out automation repo
-        with:
-          repository: vrchat-community/package-list-action
-          path: ${{env.pathToCi}}
-          clean: false # otherwise the local repo will no longer be checked out
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-      - name: Restore Cache
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Install vpm-listing tool
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet tool install --global VpmListingGenerator --version "${VPM_LISTING_VERSION}"
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - name: Restore state cache
         uses: actions/cache@v6
         with:
-          path: |
-            ${{env.pathToCi}}/.nuke/temp
-            ~/.nuget/packages
-          key: ${{ runner.os }}-${{ hashFiles('**/global.json', '**/*.csproj') }}
+          path: ${{ env.stateFilePath }}
+          key: vpm-state-${{ inputs.artifact-name-postfix }}-${{ hashFiles(inputs.config-path) }}-${{ github.run_id }}
+          restore-keys: |
+            vpm-state-${{ inputs.artifact-name-postfix }}-${{ hashFiles(inputs.config-path) }}-
+            vpm-state-${{ inputs.artifact-name-postfix }}-
 
-      - name: Build Package Version Listing
-        run: ${{env.pathToCi}}/build.cmd BuildMultiPackageListing --current-listing-url ${{ inputs.url-to-existing-listing }} --package-listing-source-filename ${{ inputs.metadata-path }} --root ${{env.pathToCi}} --list-publish-directory $GITHUB_WORKSPACE/${{env.listPublishDirectory}}
+      - name: Validate & Build Package Listing
+        shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${listPublishDirectory}"
+          vpm-listing validate -c "${{ inputs.config-path }}"
+          vpm-listing build \
+            -c "${{ inputs.config-path }}" \
+            -o "${listPublishDirectory}/index.json" \
+            --state-file "${stateFilePath}" \
+            --on-hash-mismatch error \
+            --baseline-index "${{ inputs.url-to-existing-listing }}"
 
       - name: Upload artifact
         id: upload-artifact

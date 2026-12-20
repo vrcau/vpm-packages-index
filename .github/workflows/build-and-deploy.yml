@@ -5,8 +5,7 @@ on:
     branches:
       - main
     paths:
-      - repos-metadata/**
-      - Website/**
+      - listings/**
       - site-root/**
       - .github/workflows/**
   workflow_dispatch:
@@ -34,14 +33,14 @@ jobs:
       matrix:
         include:
           - name: public
-            metadata-path: repos-metadata/public.json
+            config-path: listings/public.toml
             url-to-existing-listing: https://vpm.vrcau.org/public/index.json
           - name: public-assets
-            metadata-path: repos-metadata/public-assets.json
+            config-path: listings/public-assets.toml
             url-to-existing-listing: https://vpm.vrcau.org/public-assets/index.json
     uses: ./.github/workflows/build-listing.yml
     with:
-      metadata-path: ${{ matrix.metadata-path }}
+      config-path: ${{ matrix.config-path }}
       url-to-existing-listing: ${{ matrix.url-to-existing-listing }}
       # build-listing.yml prepends "listing-" to this input, so the uploaded
       # artifact ends up named "listing-public" / "listing-public-assets".
@@ -119,14 +118,11 @@ jobs:
             # rename rather than a copy.
             mv "$directory" "$site_path/$name"
 
-            # Sanity check: without these two files the directory would still
-            # deploy, but neither VCC nor a browser could use it.
-            for required_file in index.json index.html; do
-              if [ ! -f "$site_path/$name/$required_file" ]; then
-                echo "::error::$site_path/$name/$required_file is missing."
-                exit 1
-              fi
-            done
+            # Sanity check: without index.json neither VCC nor ALCOM can use this listing.
+            if [ ! -f "$site_path/$name/index.json" ]; then
+              echo "::error::$site_path/$name/index.json is missing."
+              exit 1
+            fi
 
             ls -la "$site_path/$name"
             echo "::endgroup::"
