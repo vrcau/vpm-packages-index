@@ -53,6 +53,10 @@ jobs:
           echo "Total: $(find "$artifact_path" -type f | wc -l | tr -d ' ') files, $(du -sh "$artifact_path" | cut -f1)"
           echo "::endgroup::"
 
+      - name: Install EdgeOne Makers CLI
+        run: npm install -g @edgeone/makers
+        shell: bash
+
       - name: Deploy to EdgeOne
-        run: npx edgeone makers deploy $artifact_path -n ${{ secrets.EDGEONE_PROJECT_NAME }} -t ${{ secrets.EDGEONE_API_TOKEN }}
+        run: makers deploy "$artifact_path" -n "${{ secrets.EDGEONE_PROJECT_NAME }}" -t "${{ secrets.EDGEONE_API_TOKEN }}"
         shell: bash
