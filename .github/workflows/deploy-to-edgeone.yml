@@ -58,5 +58,5 @@ jobs:
         shell: bash
 
       - name: Deploy to EdgeOne
-        run: makers deploy "$artifact_path" -n "${{ secrets.EDGEONE_PROJECT_NAME }}" -t "${{ secrets.EDGEONE_API_TOKEN }}"
+        run: makers deploy "$artifact_path" -n "${{ secrets.EDGEONE_PROJECT_NAME }}" -t "${{ secrets.EDGEONE_API_TOKEN }}" --site ${{ secrets.EDGEONE_SITE }}
         shell: bash
